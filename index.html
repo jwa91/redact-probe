@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redact probe</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Redact probe</h1>
+        <p class="subtitle">
+          De-risk for the "Redact before paste" extension. Loads
+          <code>openai/privacy-filter</code> in your browser via
+          <code>@huggingface/transformers</code>, classifies the text, and shows what it found.
+          Nothing leaves your machine. Check the network tab to verify.
+        </p>
+      </header>
+
+      <section class="status" aria-label="Status">
+        <div>
+          <span class="label">Device</span>
+          <select id="device" aria-label="Inference device">
+            <option value="webgpu">WebGPU</option>
+            <option value="wasm">WASM</option>
+          </select>
+        </div>
+        <div>
+          <span class="label">Model</span>
+          <span id="model-status">not loaded</span>
+        </div>
+        <div>
+          <span class="label">Load time</span>
+          <span id="load-time">&mdash;</span>
+        </div>
+        <div>
+          <span class="label">Last inference</span>
+          <span id="inference-time">&mdash;</span>
+        </div>
+      </section>
+
+      <section class="io">
+        <div class="col">
+          <label for="input">Input</label>
+          <textarea id="input" rows="14" spellcheck="false"></textarea>
+          <div class="actions">
+            <button id="run" type="button">Redact</button>
+            <button id="load" type="button" class="ghost">Preload model</button>
+          </div>
+        </div>
+        <div class="col">
+          <label>Detected spans</label>
+          <ol id="spans" class="spans" aria-live="polite"></ol>
+          <label>Redacted output</label>
+          <pre id="output" class="output"></pre>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

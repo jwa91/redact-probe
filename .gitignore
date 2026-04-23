@@ -1,0 +1,7 @@
+node_modules
+dist
+.DS_Store
+.vite
+*.log
+_tmp_*
+.pnpm-store

@@ -1,0 +1,22 @@
+import { defineConfig } from 'vite';
+
+// COOP/COEP headers let the browser enable SharedArrayBuffer, which the
+// WASM threading backend in transformers.js uses. WebGPU doesn't require
+// these headers, but WASM benefits, and the overhead of including them is
+// zero for the WebGPU path.
+export default defineConfig({
+  server: {
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    },
+  },
+  // transformers.js ships large wasm/onnx assets that Vite's dev pre-bundler
+  // chokes on. Telling Vite to leave it alone fixes the dev server.
+  optimizeDeps: {
+    exclude: ['@huggingface/transformers'],
+  },
+  build: {
+    target: 'es2022',
+  },
+});
