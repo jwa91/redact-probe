@@ -22,6 +22,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: resolve(__dirname, 'index.html'),
+        popup: resolve(__dirname, 'popup.html'),
         'extension-content': resolve(__dirname, 'src/extension/content.ts'),
       },
       output: {

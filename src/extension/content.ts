@@ -1,5 +1,6 @@
 import { applyRedaction, type Device, detectPii, loadModel } from '../redact.ts';
 import type { PiiSpan } from '../types.ts';
+import { isHostAllowed, parseSettings, readSettings, SETTINGS_KEY } from './settings.ts';
 
 type InsertMode = 'redacted' | 'original';
 
@@ -15,7 +16,17 @@ interface NoticeActions {
 
 let loadPromise: Promise<Device> | null = null;
 let noticeHost: HTMLElement | null = null;
+let pageAllowed = false;
 let latestPasteId = 0;
+
+void refreshPageAllowed();
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local') return;
+  const change = changes[SETTINGS_KEY];
+  if (!change) return;
+  pageAllowed = isHostAllowed(window.location.hostname, parseSettings(change.newValue));
+  if (!pageAllowed) dismissNotice();
+});
 
 document.addEventListener(
   'paste',
@@ -26,6 +37,7 @@ document.addEventListener(
 );
 
 async function handlePaste(event: ClipboardEvent): Promise<void> {
+  if (!pageAllowed) return;
   if (event.defaultPrevented) return;
 
   const text = event.clipboardData?.getData('text/plain') ?? '';
@@ -84,6 +96,15 @@ async function handlePaste(event: ClipboardEvent): Promise<void> {
         cancel: () => dismissNotice(),
       },
     });
+  }
+}
+
+async function refreshPageAllowed(): Promise<void> {
+  try {
+    pageAllowed = isHostAllowed(window.location.hostname, await readSettings());
+  } catch (err) {
+    pageAllowed = false;
+    console.warn('[redact-before-paste] could not read allowlist settings', err);
   }
 }
 

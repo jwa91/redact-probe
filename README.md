@@ -93,19 +93,27 @@ To try the extension:
 3. Enable Developer mode.
 4. Load unpacked and select this project's `dist/` directory.
 
-The MVP content script intercepts plain-text paste events in textareas, common
-text inputs, and `contenteditable` regions. It loads the same local
-`openai/privacy-filter` engine from `src/redact.ts`, tries WebGPU first, falls
-back to WASM, and shows a small confirmation prompt when sensitive spans are
-found. Password inputs are intentionally ignored.
+Click the toolbar icon to manage the allowlist. The content script only scans
+pastes when the current page's hostname matches an allowed site, so adding
+`chatgpt.com` enables `chatgpt.com` and its subdomains without enabling the
+extension everywhere.
+
+When enabled for a site, the MVP content script intercepts plain-text paste
+events in textareas, common text inputs, and `contenteditable` regions. It
+loads the same local `openai/privacy-filter` engine from `src/redact.ts`, tries
+WebGPU first, falls back to WASM, and shows a small confirmation prompt when
+sensitive spans are found. Password inputs are intentionally ignored.
 
 The extension files are:
 
 - `public/manifest.json` — MV3 manifest copied into `dist/`.
 - `public/extension-content-loader.js` — classic content-script loader that
   dynamically imports the bundled module.
+- `public/icons/` — toolbar and extension-card icons.
 - `src/extension/content.ts` — paste interception, model loading, insertion,
   and confirmation UI.
+- `src/extension/popup.ts` — toolbar popup for current-site allowlisting.
+- `src/extension/settings.ts` — storage and hostname matching helpers.
 
 ## What to look for
 
@@ -135,12 +143,16 @@ redact-probe/
 ├── biome.json           # Biome lint + format, strict ruleset
 ├── vite.config.ts       # COOP/COEP headers for WASM threading
 ├── index.html           # markup
+├── popup.html           # extension action popup shell
 ├── public/
+│   ├── icons/
 │   ├── manifest.json
 │   └── extension-content-loader.js
 ├── src/
 │   ├── extension/
-│   │   └── content.ts   # Chrome extension paste interception
+│   │   ├── content.ts   # Chrome extension paste interception
+│   │   ├── popup.ts     # Toolbar popup
+│   │   └── settings.ts  # Allowlist storage helpers
 │   ├── main.ts          # UI wiring: button → load → infer → render
 │   ├── redact.ts        # the core: loadModel, detectPii, applyRedaction
 │   ├── types.ts         # PII categories + masks (single source of truth)
