@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 // COOP/COEP headers let the browser enable SharedArrayBuffer, which the
@@ -18,5 +19,17 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    rollupOptions: {
+      input: {
+        app: resolve(__dirname, 'index.html'),
+        'extension-content': resolve(__dirname, 'src/extension/content.ts'),
+      },
+      output: {
+        entryFileNames: (chunk) =>
+          chunk.name === 'extension-content'
+            ? 'assets/extension-content.js'
+            : 'assets/[name]-[hash].js',
+      },
+    },
   },
 });

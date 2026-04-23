@@ -81,6 +81,32 @@ packages pnpm would otherwise prompt about (`onnxruntime-node`, `protobufjs`,
 `sharp`) arrive via the Node-runtime path of transformers.js that we never
 hit in the browser — leaving them unapproved is correct.
 
+## Extension MVP
+
+`pnpm build` now emits both the probe app and a Chrome Manifest V3 extension
+into `dist/`.
+
+To try the extension:
+
+1. Run `pnpm build`.
+2. Open `chrome://extensions`.
+3. Enable Developer mode.
+4. Load unpacked and select this project's `dist/` directory.
+
+The MVP content script intercepts plain-text paste events in textareas, common
+text inputs, and `contenteditable` regions. It loads the same local
+`openai/privacy-filter` engine from `src/redact.ts`, tries WebGPU first, falls
+back to WASM, and shows a small confirmation prompt when sensitive spans are
+found. Password inputs are intentionally ignored.
+
+The extension files are:
+
+- `public/manifest.json` — MV3 manifest copied into `dist/`.
+- `public/extension-content-loader.js` — classic content-script loader that
+  dynamically imports the bundled module.
+- `src/extension/content.ts` — paste interception, model loading, insertion,
+  and confirmation UI.
+
 ## What to look for
 
 This probe is meant to produce a yes/no decision. Concretely:
@@ -109,7 +135,12 @@ redact-probe/
 ├── biome.json           # Biome lint + format, strict ruleset
 ├── vite.config.ts       # COOP/COEP headers for WASM threading
 ├── index.html           # markup
+├── public/
+│   ├── manifest.json
+│   └── extension-content-loader.js
 ├── src/
+│   ├── extension/
+│   │   └── content.ts   # Chrome extension paste interception
 │   ├── main.ts          # UI wiring: button → load → infer → render
 │   ├── redact.ts        # the core: loadModel, detectPii, applyRedaction
 │   ├── types.ts         # PII categories + masks (single source of truth)
@@ -126,7 +157,7 @@ throwaway scaffolding for the probe.
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Start the Vite dev server with the right COOP/COEP headers. |
-| `pnpm build` | Type-check then build a static bundle into `dist/`. |
+| `pnpm build` | Type-check then build the probe app and MV3 extension into `dist/`. |
 | `pnpm preview` | Serve the `dist/` build locally. |
 | `pnpm typecheck` | Run `tsc --noEmit` only. |
 | `pnpm check` | Run Biome lint + format check. |
