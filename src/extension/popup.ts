@@ -1,3 +1,4 @@
+import { PRELOAD_MODEL_MESSAGE, type PreloadModelResponse } from './messages.ts';
 import {
   addAllowedHost,
   type ExtensionSettings,
@@ -10,6 +11,8 @@ import {
 interface PopupState {
   readonly currentHost: string | null;
   readonly error: string | null;
+  readonly preloading: boolean;
+  readonly preloadStatus: string | null;
   readonly settings: ExtensionSettings;
 }
 
@@ -19,7 +22,7 @@ void init();
 
 async function init(): Promise<void> {
   const [currentHost, settings] = await Promise.all([getCurrentHost(), readSettings()]);
-  render({ currentHost, settings, error: null });
+  render({ currentHost, settings, error: null, preloading: false, preloadStatus: null });
 }
 
 function render(state: PopupState): void {
@@ -30,7 +33,7 @@ function render(state: PopupState): void {
   app.replaceChildren(
     el('style', {}, popupCss),
     header(),
-    currentSitePanel(state.currentHost, currentAllowed),
+    currentSitePanel(state, currentAllowed),
     addSiteForm(state.error),
     allowedSitesList(state.settings.allowedHosts),
   );
@@ -50,7 +53,8 @@ function header(): HTMLElement {
   );
 }
 
-function currentSitePanel(currentHost: string | null, currentAllowed: boolean): HTMLElement {
+function currentSitePanel(state: PopupState, currentAllowed: boolean): HTMLElement {
+  const currentHost = state.currentHost;
   const title = currentHost ?? 'Unsupported page';
   const body = currentHost
     ? currentAllowed
@@ -81,6 +85,21 @@ function currentSitePanel(currentHost: string | null, currentAllowed: boolean): 
           currentAllowed ? 'Remove this site' : 'Allow this site',
         )
       : null,
+    currentHost && currentAllowed
+      ? el(
+          'button',
+          {
+            className: 'button',
+            disabled: state.preloading,
+            type: 'button',
+            onclick: () => {
+              void preloadCurrentPage(state);
+            },
+          },
+          state.preloading ? 'Preloading...' : 'Preload model',
+        )
+      : null,
+    state.preloadStatus ? el('p', { className: 'preload-status' }, state.preloadStatus) : null,
   );
 }
 
@@ -148,27 +167,62 @@ function allowedSitesList(allowedHosts: readonly string[]): HTMLElement {
 
 async function toggleCurrentSite(host: string, currentlyAllowed: boolean): Promise<void> {
   const settings = currentlyAllowed ? await removeAllowedHost(host) : await addAllowedHost(host);
-  render({ currentHost: host, settings, error: null });
+  render({ currentHost: host, settings, error: null, preloading: false, preloadStatus: null });
 }
 
 async function addManualSite(input: string): Promise<void> {
   const currentHost = await getCurrentHost();
   try {
     const settings = await addAllowedHost(input);
-    render({ currentHost, settings, error: null });
+    render({ currentHost, settings, error: null, preloading: false, preloadStatus: null });
   } catch (err) {
     const settings = await readSettings();
     render({
       currentHost,
       settings,
       error: err instanceof Error ? err.message : 'Could not add that website.',
+      preloading: false,
+      preloadStatus: null,
     });
   }
 }
 
 async function removeSite(host: string): Promise<void> {
   const [currentHost, settings] = await Promise.all([getCurrentHost(), removeAllowedHost(host)]);
-  render({ currentHost, settings, error: null });
+  render({ currentHost, settings, error: null, preloading: false, preloadStatus: null });
+}
+
+async function preloadCurrentPage(state: PopupState): Promise<void> {
+  render({ ...state, preloading: true, preloadStatus: 'Loading in the active tab...' });
+
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (typeof tab?.id !== 'number') throw new Error('No active tab was found.');
+
+    const response = await chrome.tabs.sendMessage<PreloadModelResponse>(tab.id, {
+      type: PRELOAD_MODEL_MESSAGE,
+    });
+
+    if (!response.ok) throw new Error(response.error ?? 'The active page could not preload.');
+
+    const settings = await readSettings();
+    render({
+      currentHost: state.currentHost,
+      settings,
+      error: null,
+      preloading: false,
+      preloadStatus: `Ready on ${response.device ?? 'this page'}.`,
+    });
+  } catch (err) {
+    const settings = await readSettings();
+    render({
+      currentHost: state.currentHost,
+      settings,
+      error: null,
+      preloading: false,
+      preloadStatus: `Preload failed: ${formatError(err)}`,
+    });
+  }
 }
 
 async function getCurrentHost(): Promise<string | null> {
@@ -181,6 +235,11 @@ function getEl(id: string): HTMLElement {
   const element = document.getElementById(id);
   if (!element) throw new Error(`Element #${id} not found`);
   return element;
+}
+
+function formatError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  return message.replace(/\s+/g, ' ').slice(0, 180);
 }
 
 type Child = HTMLElement | Text | string | null | undefined;
@@ -334,6 +393,11 @@ const popupCss = `
     margin-top: 12px;
   }
 
+  .panel > .button:not(.primary):not(.danger) {
+    width: 100%;
+    margin-top: 8px;
+  }
+
   label {
     display: block;
     margin-bottom: 8px;
@@ -363,6 +427,10 @@ const popupCss = `
   .error {
     margin-top: 8px;
     color: #b91c1c;
+  }
+
+  .preload-status {
+    margin-top: 8px;
   }
 
   .list h2 {

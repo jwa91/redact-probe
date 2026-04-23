@@ -1,4 +1,23 @@
 declare namespace chrome {
+  namespace runtime {
+    interface MessageSender {
+      readonly tab?: tabs.Tab;
+    }
+
+    const id: string;
+    function getURL(path: string): string;
+    function sendMessage<TResponse = unknown>(message: unknown): Promise<TResponse>;
+    const onMessage: {
+      addListener(
+        callback: (
+          message: unknown,
+          sender: MessageSender,
+          sendResponse: (response?: unknown) => void,
+        ) => boolean | undefined,
+      ): void;
+    };
+  }
+
   namespace storage {
     interface StorageArea {
       get(
@@ -34,5 +53,11 @@ declare namespace chrome {
       readonly active?: boolean;
       readonly currentWindow?: boolean;
     }): Promise<Tab[]>;
+    function sendMessage<TResponse = unknown>(tabId: number, message: unknown): Promise<TResponse>;
   }
+}
+
+declare module '*?url' {
+  const url: string;
+  export default url;
 }

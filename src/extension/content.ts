@@ -1,5 +1,6 @@
 import { applyRedaction, type Device, detectPii, loadModel } from '../redact.ts';
 import type { PiiSpan } from '../types.ts';
+import { isPreloadModelMessage, type PreloadModelResponse } from './messages.ts';
 import { isHostAllowed, parseSettings, readSettings, SETTINGS_KEY } from './settings.ts';
 
 type InsertMode = 'redacted' | 'original';
@@ -26,6 +27,13 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (!change) return;
   pageAllowed = isHostAllowed(window.location.hostname, parseSettings(change.newValue));
   if (!pageAllowed) dismissNotice();
+});
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (!isPreloadModelMessage(message)) return false;
+
+  void preloadModelForPage().then(sendResponse);
+  return true;
 });
 
 document.addEventListener(
@@ -87,15 +95,54 @@ async function handlePaste(event: ClipboardEvent): Promise<void> {
     const redacted = applyRedaction(text, spans);
     renderDecision(text, redacted, spans, target);
   } catch (err) {
+    const message = formatError(err);
     console.error('[redact-before-paste] scan failed', err);
     renderNotice({
       title: 'Scan failed',
-      body: 'The local model could not check this paste.',
+      body: `The local model could not check this paste. ${message}`,
       actions: {
         original: () => insertAndClose(target, text, 'original'),
         cancel: () => dismissNotice(),
       },
     });
+  }
+}
+
+async function preloadModelForPage(): Promise<PreloadModelResponse> {
+  await refreshPageAllowed();
+
+  if (!pageAllowed) {
+    return { ok: false, error: 'This site is not allowed yet.' };
+  }
+
+  renderNotice({
+    title: 'Preloading model',
+    body: 'Loading local privacy model...',
+    busy: true,
+    actions: {
+      cancel: () => dismissNotice(),
+    },
+  });
+
+  try {
+    const device = await ensureModelLoaded();
+    renderNotice({
+      title: 'Model ready',
+      body: `Paste scanning is warmed up on ${device}.`,
+      timeoutMs: 2200,
+    });
+    return { ok: true, device };
+  } catch (err) {
+    const message = formatError(err);
+    console.error('[redact-before-paste] preload failed', err);
+    renderNotice({
+      title: 'Preload failed',
+      body: message,
+      actions: {
+        cancel: () => dismissNotice(),
+      },
+    });
+    return { ok: false, error: message };
   }
 }
 
@@ -318,6 +365,11 @@ function escapeHtml(value: string): string {
 
 function escapeAttr(value: string): string {
   return escapeHtml(value).replaceAll('`', '&#96;');
+}
+
+function formatError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  return truncateMiddle(message.replace(/\s+/g, ' '), 180);
 }
 
 const htmlEscapes: Readonly<Record<string, string>> = {

@@ -98,6 +98,12 @@ pastes when the current page's hostname matches an allowed site, so adding
 `chatgpt.com` enables `chatgpt.com` and its subdomains without enabling the
 extension everywhere.
 
+After allowing a site, click **Preload model** in the popup to load the model
+into the active tab before the first paste. Preloading warms the current page;
+if the page reloads, click it again. The downloaded model files are cached by
+the browser/Transformers.js cache path, so warm loads should avoid the full
+network download after the first successful fetch.
+
 When enabled for a site, the MVP content script intercepts plain-text paste
 events in textareas, common text inputs, and `contenteditable` regions. It
 loads the same local `openai/privacy-filter` engine from `src/redact.ts`, tries
@@ -110,6 +116,7 @@ The extension files are:
 - `public/extension-content-loader.js` — classic content-script loader that
   dynamically imports the bundled module.
 - `public/icons/` — toolbar and extension-card icons.
+- `public/ort/` — bundled ONNX Runtime WASM helper used by the extension.
 - `src/extension/content.ts` — paste interception, model loading, insertion,
   and confirmation UI.
 - `src/extension/popup.ts` — toolbar popup for current-site allowlisting.

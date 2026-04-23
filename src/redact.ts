@@ -1,7 +1,9 @@
-import { AutoModelForTokenClassification, AutoTokenizer } from '@huggingface/transformers';
+import { AutoModelForTokenClassification, AutoTokenizer, env } from '@huggingface/transformers';
 import { isPiiCategory, MASK_FOR_CATEGORY, type PiiCategory, type PiiSpan } from './types.ts';
 
 const MODEL_ID = 'openai/privacy-filter';
+const ORT_WASM_FACTORY_PATH = 'ort/ort-wasm-simd-threaded.asyncify.mjs';
+const ORT_WASM_PATH = 'ort/ort-wasm-simd-threaded.asyncify.wasm';
 
 export type Device = 'webgpu' | 'wasm';
 
@@ -26,6 +28,8 @@ type CallableFn = (...args: unknown[]) => unknown;
 
 let engine: Engine | null = null;
 let currentDevice: Device | null = null;
+
+configureTransformersRuntime();
 
 // --- Public API -----------------------------------------------------------
 
@@ -60,6 +64,37 @@ export async function loadModel(
   engine = { tokenizer, model, id2label };
   currentDevice = device;
   console.info('[redact-probe] engine ready. labels:', id2label.size, 'device:', device);
+}
+
+interface OnnxEnv {
+  wasm?: {
+    numThreads?: number;
+    wasmPaths?: string | { readonly mjs: string; readonly wasm: string };
+  };
+}
+
+interface ChromeRuntimeLike {
+  readonly runtime?: {
+    readonly id?: string;
+    getURL(path: string): string;
+  };
+}
+
+function configureTransformersRuntime(): void {
+  const onnx = env.backends.onnx as OnnxEnv;
+  onnx.wasm ??= {};
+  if (!globalThis.crossOriginIsolated) onnx.wasm.numThreads = 1;
+  onnx.wasm.wasmPaths = {
+    mjs: resolveRuntimeAssetUrl(ORT_WASM_FACTORY_PATH),
+    wasm: resolveRuntimeAssetUrl(ORT_WASM_PATH),
+  };
+}
+
+function resolveRuntimeAssetUrl(assetPath: string): string {
+  const runtime = (globalThis as typeof globalThis & { chrome?: ChromeRuntimeLike }).chrome
+    ?.runtime;
+  if (runtime?.id) return runtime.getURL(assetPath);
+  return `/${assetPath}`;
 }
 
 export async function detectPii(text: string): Promise<PiiSpan[]> {
