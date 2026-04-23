@@ -1,25 +1,27 @@
 {
-  "name": "redact-probe",
-  "version": "0.0.1",
+  "name": "redact-before-paste",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Two-hour de-risk for the 'Redact before paste' Chrome extension. Loads openai/privacy-filter in the browser via @huggingface/transformers and measures whether it runs fast enough to build the real thing on top of.",
+  "description": "Chrome extension that locally scans paste text on allowed websites and offers to redact detected sensitive information before insertion.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check": "biome check .",
-    "fix": "biome check --write .",
-    "bump": "pnpm up --latest"
+    "fix": "biome check --write ."
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
-    "@huggingface/transformers": "latest"
+    "@huggingface/transformers": "4.2.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "latest",
-    "typescript": "latest",
-    "vite": "latest"
+    "@biomejs/biome": "2.4.12",
+    "typescript": "6.0.3",
+    "vite": "8.0.10"
   },
   "packageManager": "pnpm@10.33.1",
   "pnpm": {

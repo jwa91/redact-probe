@@ -63,7 +63,6 @@ export async function loadModel(
 
   engine = { tokenizer, model, id2label };
   currentDevice = device;
-  console.info('[redact-probe] engine ready. labels:', id2label.size, 'device:', device);
 }
 
 interface OnnxEnv {
@@ -111,13 +110,6 @@ export async function detectPii(text: string): Promise<PiiSpan[]> {
   })) as Record<string, unknown>;
 
   const offsets = resolveOffsets(tokenizer, text, encoded);
-  console.info(
-    '[redact-probe] encoded keys:',
-    Object.keys(encoded),
-    'offsets:',
-    offsets ? offsets.length : 'none',
-  );
-
   if (!offsets) {
     throw new Error('Tokenizer did not return offset_mapping. Cannot align tokens to characters.');
   }
@@ -132,8 +124,6 @@ export async function detectPii(text: string): Promise<PiiSpan[]> {
   const seqLen = dims[1] ?? 0;
   const numClasses = dims[2] ?? 0;
   const data = logits.data;
-
-  console.info('[redact-probe] logits dims:', dims, 'seqLen:', seqLen, 'numClasses:', numClasses);
 
   const tokenLabels: TokenLabel[] = [];
   for (let t = 0; t < seqLen; t++) {
@@ -153,9 +143,7 @@ export async function detectPii(text: string): Promise<PiiSpan[]> {
     tokenLabels.push({ label, score, tokenIdx: t });
   }
 
-  const spans = mergeBioesToSpans(text, tokenLabels, offsets);
-  console.info('[redact-probe] normalized spans:', spans);
-  return spans;
+  return mergeBioesToSpans(text, tokenLabels, offsets);
 }
 
 export function applyRedaction(text: string, spans: readonly PiiSpan[]): string {
@@ -337,7 +325,6 @@ function deriveOffsetsFromDecodedTokens(
 
     const aligned = findPieceOffset(text, piece, cursor);
     if (!aligned) {
-      console.warn('[redact-probe] could not align token to text:', { tokenId, piece, cursor });
       offsets.push([0, 0]);
       continue;
     }

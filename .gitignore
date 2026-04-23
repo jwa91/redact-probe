@@ -3,5 +3,9 @@ dist
 .DS_Store
 .vite
 *.log
+.env
+.env.*
+*.pem
+*.key
 _tmp_*
 .pnpm-store
